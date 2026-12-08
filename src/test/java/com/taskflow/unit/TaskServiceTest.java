@@ -156,6 +156,41 @@ class TaskServiceTest {
     }
 
     @Nested
+    @DisplayName("sinResponsable")
+    class SinResponsable {
+
+        @Test
+        void sinResponsable_filtraYOrdenaPorFechaConNulasAlFinal() {
+            LocalDate hoy = LocalDate.now();
+            Task sinResponsableDiezDias = tareaConFechaYAsignacion(1L, "Sin responsable a 10 días",
+                    TaskStatus.TODO, null, hoy.plusDays(10));
+            Task conResponsable = tareaConFechaYAsignacion(2L, "Con responsable",
+                    TaskStatus.TODO, 5L, null);
+            Task sinResponsableSinFecha = tareaConFechaYAsignacion(3L, "Sin responsable sin fecha",
+                    TaskStatus.IN_PROGRESS, null, null);
+            Task sinResponsableDosDias = tareaConFechaYAsignacion(4L, "Sin responsable a 2 días",
+                    TaskStatus.TODO, null, hoy.plusDays(2));
+            when(repository.findAll()).thenReturn(List.of(
+                    sinResponsableDiezDias, conResponsable, sinResponsableSinFecha, sinResponsableDosDias));
+
+            List<Long> ids = service.sinResponsable().stream()
+                    .map(Task::getId)
+                    .toList();
+
+            assertEquals(List.of(4L, 1L, 3L), ids);
+        }
+
+        @Test
+        void sinResponsable_sinTareasNoAsignadas_devuelveListaVacia() {
+            when(repository.findAll()).thenReturn(List.of(
+                    tarea(1L, "Primera asignada", 5L),
+                    tarea(2L, "Segunda asignada", 6L)));
+
+            assertEquals(List.of(), service.sinResponsable());
+        }
+    }
+
+    @Nested
     @DisplayName("eliminar")
     class Eliminar {
 
@@ -192,6 +227,15 @@ class TaskServiceTest {
     private Task tareaConFecha(Long id, String title, TaskStatus status, LocalDate dueDate) {
         try {
             return new Task(id, title, "desc", status, Priority.MED, PROYECTO, 5L, dueDate);
+        } catch (TaskValidationException e) {
+            throw new IllegalStateException("dato de prueba inválido", e);
+        }
+    }
+
+    private Task tareaConFechaYAsignacion(Long id, String title, TaskStatus status,
+                                          Long assigneeId, LocalDate dueDate) {
+        try {
+            return new Task(id, title, "desc", status, Priority.MED, PROYECTO, assigneeId, dueDate);
         } catch (TaskValidationException e) {
             throw new IllegalStateException("dato de prueba inválido", e);
         }
