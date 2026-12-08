@@ -17,6 +17,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -131,6 +133,64 @@ class TaskServiceTest {
     }
 
     @Nested
+    @DisplayName("vencidas")
+    class Vencidas {
+
+        @Test
+        void vencidas_devuelveSoloLasVencidasEnOrdenDeFecha() {
+            Task masReciente = tareaConFecha(1L, "Vencida reciente", TaskStatus.IN_PROGRESS,
+                    LocalDate.now().minusDays(1));
+            Task masAntigua = tareaConFecha(2L, "Vencida antigua", TaskStatus.TODO,
+                    LocalDate.now().minusDays(3));
+            Task done = tareaConFecha(3L, "Terminada", TaskStatus.DONE,
+                    LocalDate.now().minusDays(5));
+            Task sinFecha = tareaConFecha(4L, "Sin fecha", TaskStatus.TODO, null);
+            Task futura = tareaConFecha(5L, "Futura", TaskStatus.TODO,
+                    LocalDate.now().plusDays(1));
+            when(repository.findAll()).thenReturn(List.of(masReciente, done, sinFecha, futura, masAntigua));
+
+            List<Task> resultado = service.vencidas();
+
+            assertEquals(List.of(masAntigua, masReciente), resultado);
+        }
+    }
+
+    @Nested
+    @DisplayName("sinResponsable")
+    class SinResponsable {
+
+        @Test
+        void sinResponsable_filtraYOrdenaPorFechaConNulasAlFinal() {
+            LocalDate hoy = LocalDate.now();
+            Task sinResponsableDiezDias = tareaConFechaYAsignacion(1L, "Sin responsable a 10 días",
+                    TaskStatus.TODO, null, hoy.plusDays(10));
+            Task conResponsable = tareaConFechaYAsignacion(2L, "Con responsable",
+                    TaskStatus.TODO, 5L, null);
+            Task sinResponsableSinFecha = tareaConFechaYAsignacion(3L, "Sin responsable sin fecha",
+                    TaskStatus.IN_PROGRESS, null, null);
+            Task sinResponsableDosDias = tareaConFechaYAsignacion(4L, "Sin responsable a 2 días",
+                    TaskStatus.TODO, null, hoy.plusDays(2));
+            when(repository.findAll()).thenReturn(List.of(
+                    sinResponsableDiezDias, conResponsable, sinResponsableSinFecha, sinResponsableDosDias));
+
+            List<Long> ids = service.sinResponsable().stream()
+                    .map(Task::getId)
+                    .toList();
+
+            assertEquals(List.of(4L, 1L, 3L), ids);
+        }
+
+        @Test
+        void sinResponsable_sinTareasNoAsignadas_devuelveListaVacia() {
+            when(repository.findAll()).thenReturn(List.of(
+                    tarea(1L, "Primera asignada", 5L),
+                    tarea(2L, "Segunda asignada", 6L)));
+
+            assertEquals(List.of(), service.sinResponsable());
+        }
+    }
+
+    @Nested
     @DisplayName("eliminar")
     class Eliminar {
 
@@ -159,6 +219,23 @@ class TaskServiceTest {
     private Task tarea(Long id, String title, Long assigneeId) {
         try {
             return new Task(id, title, "desc", TaskStatus.TODO, Priority.MED, PROYECTO, assigneeId, null);
+        } catch (TaskValidationException e) {
+            throw new IllegalStateException("dato de prueba inválido", e);
+        }
+    }
+
+    private Task tareaConFecha(Long id, String title, TaskStatus status, LocalDate dueDate) {
+        try {
+            return new Task(id, title, "desc", status, Priority.MED, PROYECTO, 5L, dueDate);
+        } catch (TaskValidationException e) {
+            throw new IllegalStateException("dato de prueba inválido", e);
+        }
+    }
+
+    private Task tareaConFechaYAsignacion(Long id, String title, TaskStatus status,
+                                          Long assigneeId, LocalDate dueDate) {
+        try {
+            return new Task(id, title, "desc", status, Priority.MED, PROYECTO, assigneeId, dueDate);
         } catch (TaskValidationException e) {
             throw new IllegalStateException("dato de prueba inválido", e);
         }
