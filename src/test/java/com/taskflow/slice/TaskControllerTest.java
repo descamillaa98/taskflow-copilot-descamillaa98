@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -89,26 +90,30 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$[0].title").value("Primera"));
     }
 
+    // ==================== Listados de vencidas y sin responsable ====================
+    // La lista la fija el mock: aquí se prueba que la RUTA llega al método nuevo (200, no el 400 de
+    // /tasks/{id}) y que el JSON trae los campos del TaskResponse. El orden se prueba en TaskServiceTest.
+
     @Test
-    void getOverdueTasks_retorna200ConLasTareasEnOrden() throws Exception {
+    void getOverdue_retorna200ConLasTareasDelServicio() throws Exception {
         when(taskService.vencidas()).thenReturn(List.of(
-                tarea(2L, "Vencida antigua", TaskStatus.IN_PROGRESS),
-                tarea(1L, "Vencida reciente", TaskStatus.TODO)));
+                tareaConFecha(7L, "Corregir bug de fechas", 2L, LocalDate.now().minusDays(1))));
 
         mockMvc.perform(get("/tasks/overdue"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].title").value("Vencida antigua"))
-                .andExpect(jsonPath("$[1].title").value("Vencida reciente"));
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].title").value("Corregir bug de fechas"));
     }
 
     @Test
-    void getUnassignedTasks_retorna200ConIdYAssigneeNulo() throws Exception {
+    void getUnassigned_retorna200ConLasTareasDelServicio() throws Exception {
         when(taskService.sinResponsable()).thenReturn(List.of(
-                tareaSinResponsable(4L, "Sin responsable", TaskStatus.TODO)));
+                tareaConFecha(4L, "Escribir tests MockMvc", null, LocalDate.now().plusDays(7))));
 
         mockMvc.perform(get("/tasks/unassigned"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(4))
                 .andExpect(jsonPath("$[0].assigneeId").value(nullValue()));
     }
@@ -208,17 +213,17 @@ class TaskControllerTest {
         return tareaCon(id, title, status, 1L);
     }
 
-    private Task tareaCon(Long id, String title, TaskStatus status, Long projectId) {
+    private Task tareaConFecha(Long id, String title, Long assigneeId, LocalDate dueDate) {
         try {
-            return new Task(id, title, "desc", status, Priority.MED, projectId, 1L, null);
+            return new Task(id, title, "desc", TaskStatus.TODO, Priority.MED, 1L, assigneeId, dueDate);
         } catch (TaskValidationException e) {
             throw new IllegalStateException("dato de prueba inválido", e);
         }
     }
 
-    private Task tareaSinResponsable(Long id, String title, TaskStatus status) {
+    private Task tareaCon(Long id, String title, TaskStatus status, Long projectId) {
         try {
-            return new Task(id, title, "desc", status, Priority.MED, 1L, null, null);
+            return new Task(id, title, "desc", status, Priority.MED, projectId, 1L, null);
         } catch (TaskValidationException e) {
             throw new IllegalStateException("dato de prueba inválido", e);
         }
